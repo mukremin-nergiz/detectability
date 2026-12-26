@@ -6,6 +6,8 @@ the concept DOI [10.5281/zenodo.23931815](https://doi.org/10.5281/zenodo.2393181
 
 ## [0.10.0] - 2026-12-26
 
+DOI [10.5281/zenodo.25666010](https://doi.org/10.5281/zenodo.25666010)
+
 ### Changed
 - **The `gradient` result of a fluxgate gradiometer changes.** Each sensor of a fluxgate gradiometer reads the
   vertical component of the field, not its intensity, and the reading is now modelled that way for the three fluxgate
