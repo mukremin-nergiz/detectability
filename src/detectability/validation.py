@@ -261,6 +261,29 @@ def cases() -> list[Case]:
         "Radius 0.5 m, centre at 3 m, sensors 0.2 and 1.2 m above ground, at the pole", "nT", 1e-10, x, reading,
         _pole_dipole(low) - _pole_dipole(low + base)))
 
+    # the same reading for a fluxgate gradiometer away from the pole: each sensor reads the vertical component of the
+    # field of a dipole inclined with the main field. Profile to magnetic north, so the dipole lies in its plane:
+    # B_down = mu0 m / (4 pi r^5) * ((2 z^2 - x^2) sin I - 3 x z cos I).
+    tilted = magnetics.Ambient(49000.0, 62.0, 0.0)
+    depth, radius, low, base = 3.0, 0.3, 0.2, 0.65
+    inc = np.radians(tilted.inclination)
+    m = CHI * tilted.total * 1e-9 / MU0 * 4 / 3 * np.pi * radius**3
+
+    def _tilted_dipole_down(h):
+        z = depth + h
+        return MU0 / (4 * np.pi) * m * ((2 * z**2 - x**2) * np.sin(inc) - 3 * x * z * np.cos(inc)) \
+            / (x**2 + z**2) ** 2.5 * 1e9
+
+    reading = _gradient(Target("sphere", depth - radius, 2 * radius), x, CHI, tilted, Survey(gradiometer_height=low),
+                        base, component="vertical")
+    out.append(_profile_case(
+        "gradient-sphere-vertical", "Independent formula",
+        "Sphere, fluxgate gradiometer (vertical component), inclination 62°",
+        "Vertical-component model at the lower minus the upper sensor",
+        "Closed-form vertical field of an inclined dipole at both sensors",
+        "Radius 0.3 m, centre at 3 m, sensors 0.2 and 0.85 m above ground, field inclined 62°", "nT", 1e-10, x, reading,
+        _tilted_dipole_down(low) - _tilted_dipole_down(low + base)))
+
     # remanent magnetisation at right angles to the field: horizontal moment, vertical field. The model goes through
     # the same path as evaluate() (survey._magnetic with the target's remanence); the reference is the dipole
     # formula written out for that one geometry, B_down = -mu0/(4 pi) * 3 m x z / r^5.

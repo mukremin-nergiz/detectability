@@ -4,6 +4,32 @@ All notable changes to Detectability. The format follows [Keep a Changelog](http
 and the project uses [semantic versioning](https://semver.org/). Each release is archived on Zenodo with its own DOI;
 the concept DOI [10.5281/zenodo.23931815](https://doi.org/10.5281/zenodo.23931815) always resolves to the latest.
 
+## [Unreleased]
+
+### Changed
+- **The `gradient` result of a fluxgate gradiometer changes.** Each sensor of a fluxgate gradiometer reads the
+  vertical component of the field, not its intensity, and the reading is now modelled that way for the three fluxgate
+  presets (Bartington Grad601, Sensys FGM650, Foerster FEREX 4.034). Until 0.9.0 every gradiometer was modelled as the
+  difference of two total-field anomalies, which is right only for scalar sensors (the GEM GSM-19G, unchanged). The two
+  readings are the same where the main field is vertical and differ elsewhere. For a compact body under a line to
+  magnetic north the fluxgate peak is about 6 % larger at an inclination of 68° (the depth limit about 2 % deeper) and
+  about 30 % larger at 45°; on the magnetic equator it is about 9 % smaller. For a shallow dyke at 58° it is 11–12 %
+  larger. Results for `gravity`, `magnetic`, `gpr` and `ert` do not change.
+
+### Added
+- `component` on every model of `magnetics` (`"total"`, the default, or `"vertical"`): the direction the anomalous
+  field is read along. `"vertical"` is the downward component, an exact projection; the magnetisation is unchanged.
+  `magnetics.projection()` and `magnetics.COMPONENTS`.
+- `Instrument.component` says what a preset's sensors read, with the data sheets it is taken from in `detect.py`.
+- `Survey.gradiometer_component` overrides it, and sets it for a gradiometer that is not a preset (default there:
+  `"total"`, as before). The result says which reading was used: in its assumptions, in `details`
+  (`component`, `baseline`) and in `summary()`.
+- Validation: the fluxgate gradiometer reading of a sphere in a field inclined 62° against the closed-form vertical
+  field of an inclined dipole (1.6e-13 %).
+- Tests: the vertical component equals the total-field anomaly at the pole for all eight models and differs away from
+  it; the sphere against its closed form; prism against dipole, thin cylinder against pole pair and horizontal
+  cylinder against polygon, each pair sharing no code.
+
 ## [0.9.0] - 2026-11-18
 
 DOI [10.5281/zenodo.24327334](https://doi.org/10.5281/zenodo.24327334)

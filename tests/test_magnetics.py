@@ -245,3 +245,86 @@ def test_pole_pair_refuses_what_it_cannot_model():
     with pytest.raises(ValueError):
         magnetics.pole_pair(0.0, 100.0, 0.0, 50.0, POLE, height=0.0)
 
+
+
+# --- the vertical component: what a fluxgate held upright reads ------------------------------------------------------
+
+def _all_models(ambient, component):
+    x = np.linspace(-30.0, 30.0, 61)
+    kw = dict(azimuth=25.0, height=0.4, component=component)
+    return [
+        magnetics.sphere(x, 5.0, 1.0, CHI, ambient, offset=2.0, **kw),
+        magnetics.horizontal_cylinder(x, 5.0, 1.0, CHI, ambient, **kw),
+        magnetics.polygon(x, [(-2, 3), (2, 3), (3, 7), (-1, 7)], CHI, ambient, **kw),
+        magnetics.dyke(x, 2.0, 9.0, 3.0, CHI, ambient, dip=60.0, **kw),
+        magnetics.prism(x, -2, 2, -3, 3, 2.0, 6.0, CHI, ambient, offset=1.0, **kw),
+        magnetics.vertical_cylinder(x, 2.0, 12.0, 1.5, CHI, ambient, offset=1.0, **kw),
+        magnetics.pole_pair(x, 500.0, 2.0, 40.0, ambient, azimuth=25.0, height=0.4, offset=1.0, component=component),
+        magnetics.contact(x, 3.0, 12.0, CHI, ambient, **kw),
+    ]
+
+
+def test_projection_is_the_field_direction_or_straight_down():
+    assert np.allclose(magnetics.projection(MID), magnetics.unit_vector(MID.inclination, MID.declination))
+    assert np.array_equal(magnetics.projection(MID, "vertical"), [0.0, 0.0, 1.0])
+    with pytest.raises(ValueError, match="component must be one of"):
+        magnetics.projection(MID, "horizontal")
+    with pytest.raises(ValueError, match="component must be one of"):
+        magnetics.sphere(0.0, 5.0, 1.0, CHI, MID, component="z")
+
+
+def test_vertical_component_equals_the_total_field_anomaly_where_the_field_is_vertical():
+    for total, vertical in zip(_all_models(POLE, "total"), _all_models(POLE, "vertical")):
+        assert np.allclose(vertical, total, rtol=0, atol=1e-12 * np.abs(total).max())
+
+
+def test_vertical_component_differs_from_the_total_field_anomaly_elsewhere():
+    for total, vertical in zip(_all_models(MID, "total"), _all_models(MID, "vertical")):
+        assert np.abs(vertical - total).max() > 0.05 * np.abs(total).max()
+
+
+def test_sphere_vertical_component_closed_form():
+    """Dipole of moment m along a field of inclination I, on a profile to magnetic north through the point above it:
+    B_down = mu0 m / (4 pi r^5) * ((2 z^2 - x^2) sin I - 3 x z cos I), z the depth of the centre below the sensor."""
+    amb = Ambient(49000.0, 62.0, 0.0)
+    depth, radius, height = 4.0, 0.6, 0.3
+    x = np.linspace(-25.0, 25.0, 101)
+    z, inc = depth + height, np.radians(amb.inclination)
+    m = CHI * amb.total * 1e-9 / MU0 * 4 / 3 * np.pi * radius**3
+    expected = MU0 * m / (4 * np.pi * (x**2 + z**2) ** 2.5) * ((2 * z**2 - x**2) * np.sin(inc)
+                                                                - 3 * x * z * np.cos(inc)) * 1e9
+    got = magnetics.sphere(x, depth, radius, CHI, amb, height=height, component="vertical")
+    assert np.allclose(got, expected, rtol=1e-12, atol=1e-15)
+
+
+def test_vertical_component_of_a_small_far_prism_is_that_of_a_dipole():
+    """Two codes that share nothing: the prism's gradient tensor and the dipole formula of the sphere."""
+    side, depth = 0.5, 20.0
+    x = np.linspace(-40.0, 40.0, 41)
+    radius = side * (3 / (4 * np.pi)) ** (1 / 3)                    # sphere of the cube's volume
+    cube = magnetics.prism(x, -side / 2, side / 2, -side / 2, side / 2, depth - side / 2, depth + side / 2, CHI, MID,
+                           azimuth=40.0, height=1.0, component="vertical")
+    dipole = magnetics.sphere(x, depth, radius, CHI, MID, azimuth=40.0, height=1.0, component="vertical")
+    assert np.allclose(cube, dipole, rtol=0, atol=1e-4 * np.abs(dipole).max())
+
+
+def test_vertical_component_of_a_thin_cylinder_is_that_of_two_poles():
+    """As test_pole_pair_is_a_thin_cylinder_magnetised_along_its_axis, read along the vertical."""
+    radius, top, bottom, m = 0.05, 3.0, 103.0, 4000.0
+    x = np.linspace(-80.0, 80.0, 41)
+    kw = dict(azimuth=35.0, height=30.0, component="vertical")
+    cylinder = magnetics.vertical_cylinder(x, top, bottom, radius, 0.0, MID, remanence=(m, 90.0, 0.0), **kw)
+    poles = magnetics.pole_pair(x, m * np.pi * radius**2, top, bottom - top, MID, **kw)
+    assert np.allclose(poles, cylinder, rtol=0, atol=1e-5 * np.abs(cylinder).max())
+
+
+def test_vertical_component_of_a_horizontal_cylinder_is_that_of_a_polygon():
+    """Line dipole against the surface-charge polygon with 720 sides of the same area."""
+    z, R, n = 6.0, 1.0, 720
+    Rn = R * np.sqrt(2 * np.pi / (n * np.sin(2 * np.pi / n)))
+    ang = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    circle = np.column_stack([Rn * np.cos(ang), z + Rn * np.sin(ang)])
+    x = np.linspace(-30.0, 30.0, 61)
+    kw = dict(azimuth=30.0, height=0.5, component="vertical")
+    line = magnetics.horizontal_cylinder(x, z, R, CHI, MID, **kw)
+    assert np.allclose(magnetics.polygon(x, circle, CHI, MID, **kw), line, rtol=0, atol=1e-4 * np.abs(line).max())

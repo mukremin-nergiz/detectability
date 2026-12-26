@@ -121,7 +121,9 @@ does not use it, because a pole strength is fitted to a measurement and is not a
 
 Methods: `gravity`, `magnetic` (total-field anomaly) and, on request, `gradient`: the reading of a vertical gradiometer
 (lower minus upper sensor, in nT over the baseline), with presets for the Bartington Grad601, Sensys FGM650, Foerster
-FEREX 4.034 and GEM GSM-19G; and, on request, `gpr`: ground-penetrating radar, the echo of the target's top against
+FEREX 4.034 and GEM GSM-19G. Each sensor reads what the instrument measures: the vertical component of the field for the
+three fluxgate gradiometers, the total field for the GSM-19G; `gradiometer_component` (`"vertical"` or `"total"`) sets it
+for any other instrument. And, on request, `gpr`: ground-penetrating radar, the echo of the target's top against
 the system's detection limit (radar range equation), with velocity, attenuation, antenna frequency, trace spacing and
 recording window; and, on request, `ert`: electrical resistivity tomography, a 2D finite-element model of the target
 under a line of electrodes (dipole-dipole, Wenner, Schlumberger or gradient array), the change it makes to the
@@ -138,7 +140,7 @@ evaluate(target, survey, methods=["gravity", "magnetic", "gradient", "gpr", "ert
 |---|---|
 | `survey` | `evaluate()`: target and survey in, report and reproduction script out |
 | `gravity` | sphere, horizontal cylinder, right rectangular prism (Nagy; Plouff) and its gradient tensor, vertical cylinder (exact, by a rim integral) and its gradient tensor, vertical step, dyke, 2D polygon (Talwani; Won & Bevis) |
-| `magnetics` | total-field anomaly: sphere, horizontal cylinder, prism, vertical cylinder, 2D polygon, dyke (any dip), vertical contact; induced and remanent magnetisation (a gradiometer reading is the difference at two sensor heights) |
+| `magnetics` | total-field anomaly, or with `component="vertical"` the vertical component a fluxgate reads: sphere, horizontal cylinder, prism, vertical cylinder, 2D polygon, dyke (any dip), vertical contact; induced and remanent magnetisation (a gradiometer reading is the difference at two sensor heights) |
 | `gpr` | ground-penetrating radar: exact velocity and attenuation of a lossy medium, normal-incidence reflection coefficient, target-size factor (geometric optics, Rayleigh regime, Fresnel zone), echo against system performance; typical permittivity and conductivity (Davis & Annan 1989) |
 | `ert` | electrical resistivity tomography with pyGIMLi (optional): electrode layout, 2D finite-element forward model, inversion and recovery check; typical resistivities (Loke 1999, after Keller & Frischknecht 1966) |
 | `igrf` | IGRF-14 main field from location and date, from the official IAGA coefficients |
@@ -170,6 +172,7 @@ python tools/harmonica_reference.py --check
 | Independent formula | Horizontal cylinder, gravity | 2D polygon, 720 sides (Talwani; Won & Bevis) | 6.3e-12 % | 0.01 % |
 | Independent formula | Vertical dyke, gravity | 2D polygon (Won & Bevis) | 1.9e-13 % | 1.0e-06 % |
 | Independent formula | Sphere, magnetic gradient (gradiometer reading) | Closed-form vertical-dipole field at both sensors | 7.8e-14 % | 1.0e-10 % |
+| Independent formula | Sphere, fluxgate gradiometer (vertical component), inclination 62° | Closed-form vertical field of an inclined dipole at both sensors | 1.6e-13 % | 1.0e-10 % |
 | Independent formula | Sphere, remanent magnetisation across the field | Closed-form field of a horizontal dipole | 5.2e-14 % | 1.0e-10 % |
 | Numerical integration | Prism, gravity | 16³ Gauss–Legendre point masses | 2.9e-06 % | 0.001 % |
 | Independent formula | Steel casing as a pair of poles | Thin vertical cylinder magnetised along its axis, from its gradient tensor | 1.8e-04 % | 0.001 % |
@@ -216,6 +219,8 @@ value of its own, and remanence of the host is not modelled. Results are expecta
 not guarantees. Instrument presets come from manufacturers' data sheets (`detect.INSTRUMENTS` lists each figure and its
 source); field noise, which usually dominates, is a stated assumption that you can change. For gradiometers the default
 field noise (0.5 nT) is an assumption, not a published figure: soil, heading and walking noise depend on the site.
+A fluxgate gradiometer is modelled as reading the vertical component with its sensors exactly upright; tilt of the
+staff, which in the field is a source of noise, is not modelled.
 
 ## Feedback
 

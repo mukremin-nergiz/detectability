@@ -91,11 +91,46 @@ def test_default_methods_unchanged_and_gradient_on_request():
 
 
 def test_gradient_is_the_difference_of_two_sensor_heights():
+    """Of the total-field anomaly for sensors that read the total field, which is the "magnetic" result at the two
+    heights; of the vertical component for a fluxgate gradiometer."""
     import numpy as np
+    from detectability import magnetics
     low = evaluate(SHALLOW_DYKE, {**SITE, "sensor_height": 0.3}, ["magnetic"]).results[0]
     high = evaluate(SHALLOW_DYKE, {**SITE, "sensor_height": 0.95}, ["magnetic"]).results[0]
-    g = evaluate(SHALLOW_DYKE, {**SITE, "gradiometer": "Sensys FGM650", "gradiometer_height": 0.3}, ["gradient"])
-    assert np.allclose(g.results[0].anomaly, np.subtract(low.anomaly, high.anomaly), rtol=0, atol=1e-12)
+    fgm = {**SITE, "gradiometer": "Sensys FGM650", "gradiometer_height": 0.3}
+    scalar = evaluate(SHALLOW_DYKE, {**fgm, "gradiometer_component": "total"}, ["gradient"]).results[0]
+    assert np.allclose(scalar.anomaly, np.subtract(low.anomaly, high.anomaly), rtol=0, atol=1e-12)
+    assert scalar.details == {"component": "total", "baseline": 0.65}
+
+    fluxgate = evaluate(SHALLOW_DYKE, fgm, ["gradient"]).results[0]
+    assert fluxgate.details == {"component": "vertical", "baseline": 0.65}
+    amb = magnetics.Ambient(*(low.main_field[k] for k in ("total", "inclination", "declination")))
+    x = np.array(fluxgate.x)
+    dyke = lambda h: magnetics.dyke(x, 0.4, 1.2, 0.8, low.contrast, amb, height=h, component="vertical")  # noqa: E731
+    peak = np.abs(fluxgate.anomaly).max()
+    assert np.allclose(fluxgate.anomaly, dyke(0.3) - dyke(0.95), rtol=0, atol=2e-4 * peak)   # x is stored to 0.1 mm
+    assert np.abs(np.subtract(fluxgate.anomaly, scalar.anomaly)).max() > 0.05 * peak
+
+
+def test_gradiometer_component_follows_the_instrument_and_can_be_set():
+    reads = lambda survey: evaluate(SHALLOW_DYKE, {**SITE, **survey}, ["gradient"]).results[0]  # noqa: E731
+    assert reads({}).details["component"] == "vertical"                             # Bartington Grad601, a fluxgate
+    assert reads({"gradiometer": "GEM GSM-19G"}).details["component"] == "total"    # two Overhauser sensors
+    home_made = {"gradiometer": "home-made", "gradient_instrument_noise": 0.05, "gradiometer_baseline": 0.5}
+    assert reads(home_made).details["component"] == "total"
+    assert reads({**home_made, "gradiometer_component": "vertical"}).details["component"] == "vertical"
+    said = " ".join(reads({}).assessment.assumptions)
+    assert "vertical component of the field" in said and "Bartington Grad601 is a fluxgate gradiometer" in said
+    assert "not a preset, so this is assumed" in " ".join(reads(home_made).assessment.assumptions)
+    assert "gradient (vertical component, 1 m baseline)" in evaluate(SHALLOW_DYKE, SITE, ["gradient"]).summary()
+
+
+def test_gradiometer_component_makes_no_difference_where_the_field_is_vertical():
+    import numpy as np
+    pole = {"field_total": 56000.0, "field_inclination": 90.0, "field_declination": 0.0}
+    a, b = (evaluate(SHALLOW_DYKE, {**pole, "gradiometer_component": c}, ["gradient"]).results[0].anomaly
+            for c in ("total", "vertical"))
+    assert np.allclose(a, b, rtol=0, atol=1e-12)
 
 
 def test_gradient_favours_shallow_targets():
@@ -147,6 +182,7 @@ def test_a_target_that_makes_no_sense_is_refused_by_field(target, message):
     ({**SIVAS, "magnetic_instrument_noise": -1}, "magnetic_instrument_noise must be zero or positive"),
     ({**SIVAS, "sensor_height": -30}, "sensor_height is the height above ground"),
     ({**SIVAS, "gradiometer_height": -1}, "gradiometer_height is the height above ground"),
+    ({**SIVAS, "gradiometer_component": "horizontal"}, "gradiometer_component must be one of"),
     ({**SIVAS, "latitude": "north"}, "latitude must be a number"),
     ({**SIVAS, "longitude": 500}, "longitude must be within"),
     ({**SIVAS, "date": "next week"}, "date must be an ISO date"),

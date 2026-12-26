@@ -80,3 +80,12 @@ def test_gradiometer_presets_have_a_baseline_and_a_source():
         assert inst.baseline and 0.3 <= inst.baseline <= 1.5, name
         assert inst.source.startswith("https://") and inst.noise > 0, name
     assert all(v.baseline is None for v in detect.INSTRUMENTS.values() if v.method != "gradient")
+
+
+def test_gradiometer_presets_say_what_their_sensors_read():
+    """Fluxgates read the vertical component, scalar sensors the total field; only a gradiometer can differ from the
+    total field."""
+    reads = {k: v.component for k, v in detect.INSTRUMENTS.items() if v.method == "gradient"}
+    assert reads == {"Bartington Grad601": "vertical", "Sensys FGM650": "vertical", "Foerster FEREX 4.034": "vertical",
+                     "GEM GSM-19G": "total"}
+    assert all(v.component == "total" for v in detect.INSTRUMENTS.values() if v.method != "gradient")
