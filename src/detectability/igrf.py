@@ -47,7 +47,7 @@ class MainField:
 
 @lru_cache(maxsize=1)
 def _coefficients():
-    text = resources.files("detectability").joinpath("data/igrf14coeffs.txt").read_text()
+    text = resources.files(__package__).joinpath("data/igrf14coeffs.txt").read_text()
     epochs: list[float] | None = None
     rows: list[tuple[str, int, int, list[float]]] = []
     for line in text.splitlines():

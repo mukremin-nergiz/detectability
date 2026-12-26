@@ -448,7 +448,7 @@ ERT_FILE = "ert_reference.json"
 def ert_reference() -> dict | None:
     """pyGIMLi forward-model values against analytic solutions, stored so the website needs no pyGIMLi."""
     try:
-        return json.loads(resources.files("detectability").joinpath("data", ERT_FILE).read_text())
+        return json.loads(resources.files(__package__).joinpath("data", ERT_FILE).read_text())
     except FileNotFoundError:
         return None
 
@@ -473,7 +473,7 @@ def _ert_cases() -> list[Case]:
 def harmonica_reference() -> dict | None:
     """The stored Harmonica values and the versions they were computed with (None if the file is missing)."""
     try:
-        return json.loads(resources.files("detectability").joinpath("data", HARMONICA_FILE).read_text("utf-8"))
+        return json.loads(resources.files(__package__).joinpath("data", HARMONICA_FILE).read_text("utf-8"))
     except FileNotFoundError:
         return None
 

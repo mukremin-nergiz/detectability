@@ -1,4 +1,8 @@
 import datetime as dt
+import importlib
+import shutil
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -36,3 +40,21 @@ def test_decimal_year():
     assert igrf.decimal_year(dt.date(2026, 1, 1)) == 2026.0
     assert igrf.decimal_year(dt.date(2024, 7, 2)) == pytest.approx(2024 + 183 / 366)
     assert igrf.decimal_year(2026.5) == 2026.5
+
+
+def test_the_data_files_are_found_in_a_copy_under_another_name(tmp_path, monkeypatch):
+    """A program that carries its own copy of the library (the QGIS plugin does) finds the coefficient and reference
+    files in that copy, with no package called "detectability" to be imported."""
+    shutil.copytree(Path(igrf.__file__).parent, tmp_path / "carried_copy", ignore=shutil.ignore_patterns("__pycache__"))
+    here = igrf.field(39.75, 37.02, 2026.5)
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setitem(sys.modules, "detectability", None)      # importing it by name now fails
+    try:
+        copy = importlib.import_module("carried_copy.igrf")
+        assert Path(copy.__file__).parent == tmp_path / "carried_copy"
+        assert vars(copy.field(39.75, 37.02, 2026.5)) == vars(here)
+        validation = importlib.import_module("carried_copy.validation")
+        assert validation.ert_reference() and validation.harmonica_reference()
+    finally:
+        for name in [n for n in sys.modules if n.split(".")[0] == "carried_copy"]:
+            del sys.modules[name]
