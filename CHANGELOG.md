@@ -4,7 +4,7 @@ All notable changes to Detectability. The format follows [Keep a Changelog](http
 and the project uses [semantic versioning](https://semver.org/). Each release is archived on Zenodo with its own DOI;
 the concept DOI [10.5281/zenodo.23931815](https://doi.org/10.5281/zenodo.23931815) always resolves to the latest.
 
-## [Unreleased]
+## [0.10.0] - 2026-12-26
 
 ### Changed
 - **The `gradient` result of a fluxgate gradiometer changes.** Each sensor of a fluxgate gradiometer reads the
@@ -13,8 +13,9 @@ the concept DOI [10.5281/zenodo.23931815](https://doi.org/10.5281/zenodo.2393181
   difference of two total-field anomalies, which is right only for scalar sensors (the GEM GSM-19G, unchanged). The two
   readings are the same where the main field is vertical and differ elsewhere. For a compact body under a line to
   magnetic north the fluxgate peak is about 6 % larger at an inclination of 68° (the depth limit about 2 % deeper) and
-  about 30 % larger at 45°; on the magnetic equator it is about 9 % smaller. For a shallow dyke at 58° it is 11–12 %
-  larger. Results for `gravity`, `magnetic`, `gpr` and `ert` do not change.
+  about 30 % larger at 45°; on the magnetic equator it is about 9 % smaller. For a dyke it depends on the shape and
+  the line: at 58°, over 24 dykes (top 0.5–5 m, width 0.5–5 m) and three line directions, it ran from 12 % smaller to
+  19 % larger. Results for `gravity`, `magnetic`, `gpr` and `ert` do not change.
 
 ### Added
 - `component` on every model of `magnetics` (`"total"`, the default, or `"vertical"`): the direction the anomalous
@@ -29,6 +30,11 @@ the concept DOI [10.5281/zenodo.23931815](https://doi.org/10.5281/zenodo.2393181
 - Tests: the vertical component equals the total-field anomaly at the pole for all eight models and differs away from
   it; the sphere against its closed form; prism against dipole, thin cylinder against pole pair and horizontal
   cylinder against polygon, each pair sharing no code.
+
+### Fixed
+- A copy of the library carried inside another program under another package name (as in the QGIS plugin) finds its
+  IGRF-14 coefficients and its validation reference files. Up to 0.9.0 they were looked up in a package called
+  `detectability`, so such a copy failed or read the files of a separately installed library.
 
 ## [0.9.0] - 2026-11-18
 
